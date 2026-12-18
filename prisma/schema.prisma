@@ -1,0 +1,460 @@
+// Prisma Schema for Sourix ERP
+// Database: PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// 1. AUTHENTICATION & ACCESS CONTROL (RBAC)
+// -----------------------------------------------------------------------------
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  roleId       String
+  role         Role      @relation(fields: [roleId], references: [id])
+  employeeId   String?   @unique
+  employee     Employee? @relation(fields: [employeeId], references: [id])
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique // e.g. "Admin", "Merchandiser", "QA/QC", "Accounts", "Shipping", "HR Manager"
+  description String?
+  isSystem    Boolean  @default(false)
+  permissions String   @default("[]") // JSON string array of permission codes
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("roles")
+}
+
+// -----------------------------------------------------------------------------
+// 2. BUYERS & FACTORIES (CRM / SOURCING)
+// -----------------------------------------------------------------------------
+
+model Buyer {
+  id             String          @id @default(uuid())
+  name           String
+  brand          String?
+  addr           String
+  city           String
+  country        String
+  cur            String          @default("USD")
+  bmodel         String          @default("Retailer")
+  btype          String          @default("Trading")
+  margin         Float?          @default(10)
+  inco           String          @default("FOB")
+  ship           String          @default("Sea")
+  pterm          String
+  cons           String?
+  consAddr       String?
+  dport          String?
+  bank           String?
+  swift          String?
+  acct           String?
+  tol            Float?          @default(5)
+  season         String?
+  size           String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  purchaseOrders PurchaseOrder[]
+
+  @@map("buyers")
+}
+
+model Factory {
+  id             String          @id @default(uuid())
+  name           String
+  addr           String
+  city           String
+  country        String          @default("Pakistan")
+  cname          String
+  email          String?
+  benef          String
+  bank           String?
+  acct           String
+  swift          String?
+  cur            String          @default("USD")
+  pterm          String
+  ship           String          @default("By Sea")
+  inco           String          @default("FOB")
+  tel            String?
+  desig          String?
+  phone          String?
+  iban           String?
+  baddr          String?
+  rex            String?
+  buyer          String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  purchaseOrders PurchaseOrder[]
+
+  @@map("factories")
+}
+
+// -----------------------------------------------------------------------------
+// 3. PURCHASE ORDERS & MERCHANDISING
+// -----------------------------------------------------------------------------
+
+model PurchaseOrder {
+  no                    String              @id
+  model                 String              @default("Trading") // "Trading" or "Commission"
+  buyerId               String
+  buyer                 Buyer               @relation(fields: [buyerId], references: [id])
+  factoryId             String
+  factory               Factory             @relation(fields: [factoryId], references: [id])
+  season                String?
+  style                 String
+  desc                  String?
+  range                 String              @default("XS TO XXL")
+  cells                 String              @default("{}") // JSON color-size-qty matrix
+  bp                    Float               @default(0) // Buyer Price
+  fp                    Float               @default(0) // Factory Price
+  pct                   Float               @default(0) // Buyer commission %
+  cb                    String?             @default("Buyer") // Commission charged from: Buyer / Supplier / Both
+  pct2                  Float?              @default(0) // Supplier commission %
+  fdel                  String // Factory delivery date YYYY-MM-DD
+  fterm                 String? // Factory payment term
+  fship                 String? // Factory ship mode
+  cpt                   String? // Customer payment term
+  csd                   String? // Customer ship date
+  shipd                 String? // Actual ship date
+  status                String              @default("Open") // Open, Shipped, Closed
+  cur                   String              @default("USD")
+  rev                   Int                 @default(0) // Revision counter
+  fc                    String? // Fabric code
+  fn                    String? // Fabric content
+  fk                    String? // Fabric knit/construction
+  fw                    String? // Fabric weave
+  fg                    String? // Fabric weight (gsm)
+  csz                   String? // JSON carton size {cl, cw, ch}
+  showRatio             Boolean             @default(false)
+  date                  String // Order Date YYYY-MM-DD
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  proformaInvoices      ProformaInvoice[]
+  commercialInvoices    CommercialInvoice[]
+  packingLists          PackingList[]
+  qaInspections         QAInspection[]
+  timeActionPlans       TimeActionPlan[]
+  journalEntries        JournalEntry[]
+
+  @@map("purchase_orders")
+}
+
+model CostSheet {
+  id              String   @id @default(uuid())
+  ref             String   @unique
+  date            String
+  buyer           String?
+  style           String?
+  desc            String?
+  season          String?
+  po              String?
+  qty             Float    @default(1000)
+  oh              Float    @default(8) // Overheads %
+  pf              Float    @default(10) // Profit/margin %
+  mg              Float?   @default(10) // Trading margin %
+  cm              Float?   @default(10) // Commission %
+  tp              Float? // Target price
+  qc              String   @default("USD") // Quote currency
+  mdl             String   @default("Trading")
+  cb              String   @default("Buyer")
+  fac             String?
+  img             String? // Base64 or image URL
+  sec             String   @default("[]") // JSON array of sections and line items
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("cost_sheets")
+}
+
+// -----------------------------------------------------------------------------
+// 4. QUALITY ASSURANCE (QA INSPECTIONS)
+// -----------------------------------------------------------------------------
+
+model QAInspection {
+  id              String         @id @default(uuid())
+  no              String         @unique // e.g. "INS-0001"
+  type            String         @default("Final") // Final, Inline, Finishing Inline
+  poNo            String
+  purchaseOrder   PurchaseOrder  @relation(fields: [poNo], references: [no])
+  date            String
+  by              String // Inspector Name
+  dg              String? // Inspector Designation
+  season          String?
+  supplier        String?
+  factory         String?
+  style           String?
+  buyer           String?
+  oq              Float          @default(0) // Order Quantity
+  lot             Float          @default(0) // Inspection Quantity (AQL Lot)
+  level           String?        @default("II") // AQL Level I, II, III
+  am              Float?         @default(2.5) // Major AQL
+  an              Float?         @default(4.0) // Minor AQL
+  pc              Float?         @default(0) // Pieces Checked
+  cof             Float?         @default(0) // Cartons Offered
+  ccx             Float?         @default(0) // Cartons Checked
+  cut             Float?
+  pk              Float?
+  sq              Float?
+  mj              Int            @default(0) // Major Defect Count
+  mn              Int            @default(0) // Minor Defect Count
+  result          String         @default("Accepted") // Accepted, Rejected, Recheck
+  cols            String         @default("[]") // JSON array of checked colours
+  cg              String         @default("[]") // JSON checklist group evaluations
+  def             String         @default("[]") // JSON defects array
+  ph              String         @default("[]") // JSON defect photos
+  ms              String         @default("[]") // JSON measurement sheets
+  remarks         String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@map("qa_inspections")
+}
+
+// -----------------------------------------------------------------------------
+// 5. SHIPPING & LOGISTICS (PI, CI, PACKING LIST, T&A)
+// -----------------------------------------------------------------------------
+
+model ProformaInvoice {
+  id              String        @id @default(uuid())
+  poNo            String
+  purchaseOrder   PurchaseOrder @relation(fields: [poNo], references: [no])
+  no              String        @unique // e.g. "PI-2026-001"
+  dt              String?
+  vd              String? // Valid Until
+  sel             String? // Seller Details
+  buy             String? // Buyer Details
+  pay             String? // Payment Term
+  del             String? // Delivery Term
+  rem             String? // Remarks
+  bn              String? // Bank Name
+  bs              String? // SWIFT
+  ba              String? // Account / IBAN
+  bb              String? // Beneficiary
+  bx              String        @default("[]") // Extra bank lines JSON
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@map("proforma_invoices")
+}
+
+model CommercialInvoice {
+  id              String        @id @default(uuid())
+  poNo            String
+  purchaseOrder   PurchaseOrder @relation(fields: [poNo], references: [no])
+  no              String        @unique // e.g. "CI-2026-001"
+  dt              String?
+  lc              String?
+  sm              String? // Shipment Mode
+  dep             String? // Departure Date
+  op              String?       @default("Karachi")
+  dp              String? // Destination Port
+  mi              String? // Manufacturer Invoice No
+  mid             String? // Manufacturer MID
+  ct              Int?          @default(0) // Cartons
+  pb              String?       @default("Buyer price") // Price Basis
+  sel             String?
+  shp             String?
+  cons            String?
+  pay             String?
+  del             String?
+  bb              String? // Remit Beneficiary
+  bn              String? // Remit Bank
+  ba              String? // Remit Account
+  bs              String? // Remit Swift
+  sq              String        @default("{}") // Pack Quantities JSON
+  hs              String?
+  disc            Float?        @default(0) // Discount %
+  asd             String? // Actual Ship Date
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@map("commercial_invoices")
+}
+
+model PackingList {
+  id              String        @id @default(uuid())
+  poNo            String
+  purchaseOrder   PurchaseOrder @relation(fields: [poNo], references: [no])
+  no              String?
+  dt              String?
+  fac             String?
+  ov              Boolean       @default(false) // Show order vs pack
+  saved           Boolean       @default(false)
+  g               String        @default("[]") // JSON carton groups
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@map("packing_lists")
+}
+
+model TimeActionPlan {
+  id              String        @id @default(uuid())
+  poNo            String
+  purchaseOrder   PurchaseOrder @relation(fields: [poNo], references: [no])
+  milestoneIndex  Int
+  milestoneName   String
+  leadDays        Int
+  plannedDate     String
+  actualDate      String?
+  owner           String
+  status          String        @default("On time")
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([poNo, milestoneIndex])
+  @@map("time_action_plans")
+}
+
+// -----------------------------------------------------------------------------
+// 6. HUMAN RESOURCES & PAYROLL
+// -----------------------------------------------------------------------------
+
+model Employee {
+  id            String         @id @default(uuid())
+  n             String // Name
+  d             String // Department
+  g             String // Designation
+  j             String // Joining date
+  s             Float // Monthly gross salary
+  p             String? // Photo base64/url
+  user          User?
+  leaveRequests LeaveRequest[]
+  salarySlips   SalarySlip[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@map("employees")
+}
+
+model LeaveRequest {
+  id         String    @id @default(uuid())
+  employeeId String?
+  employee   Employee? @relation(fields: [employeeId], references: [id])
+  e          String // Employee name
+  d          String? // Department
+  t          String // Leave Type: Annual, Sick, Casual, Unpaid
+  f          String // From Date
+  to         String // To Date
+  r          String? // Reason
+  st         String    @default("Pending") // Pending, Approved, Rejected
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("leave_requests")
+}
+
+model SalarySlip {
+  id         String    @id @default(uuid())
+  employeeId String?
+  employee   Employee? @relation(fields: [employeeId], references: [id])
+  m          String // Month YYYY-MM
+  empName    String // Employee Name
+  dept       String?
+  gross      Float
+  al         Float     @default(0) // Allowances
+  de         Float     @default(0) // Deductions
+  net        Float
+  status     String    @default("Paid")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([m, empName])
+  @@map("salary_slips")
+}
+
+// -----------------------------------------------------------------------------
+// 7. ACCOUNTS & FINANCIAL MANAGEMENT
+// -----------------------------------------------------------------------------
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+model Account {
+  id          String        @id @default(uuid())
+  code        String        @unique // e.g. "1001", "1010", "2000", "4000", "5000"
+  name        String
+  type        AccountType
+  category    String // Current Assets, Non-Current Assets, Current Liabilities, etc.
+  description String?
+  currency    String        @default("PKR")
+  isActive    Boolean       @default(true)
+  lines       JournalLine[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@map("accounts")
+}
+
+model JournalEntry {
+  id             String         @id @default(uuid())
+  entryNumber    String         @unique // e.g. "JV-2026-0001"
+  date           String // YYYY-MM-DD
+  reference      String? // Reference e.g. "PO-2026-001", "CI-2026-001", "PAYROLL-2026-10"
+  description    String
+  status         String         @default("Posted") // Draft, Posted, Void
+  poNo           String?
+  purchaseOrder  PurchaseOrder? @relation(fields: [poNo], references: [no])
+  lines          JournalLine[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id          String       @id @default(uuid())
+  entryId     String
+  entry       JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  accountId   String
+  account     Account      @relation(fields: [accountId], references: [id])
+  description String?
+  debit       Float        @default(0)
+  credit      Float        @default(0)
+
+  @@map("journal_lines")
+}
+
+model PaymentReceipt {
+  id             String   @id @default(uuid())
+  voucherNo      String   @unique // e.g. "PR-2026-001", "PV-2026-001"
+  type           String // "RECEIPT" (from buyer), "PAYMENT" (to factory/vendor), "EXPENSE"
+  date           String // YYYY-MM-DD
+  partyName      String // Buyer or Factory or Employee name
+  partyType      String // "BUYER", "FACTORY", "EMPLOYEE", "OTHER"
+  amount         Float
+  currency       String   @default("USD")
+  exchangeRate   Float    @default(280.0) // against PKR
+  amountPkr      Float
+  paymentMethod  String   @default("Bank Transfer") // Bank Transfer, L/C, Cash, Cheque
+  bankAccount    String?
+  referencePoNo  String?
+  referenceDocNo String?
+  memo           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("payment_receipts")
+}
