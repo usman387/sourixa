@@ -40,8 +40,7 @@ export default function Dashboard({ pos, buyers, factories, taMap, onOpenPO }: D
 
       <div className="hero np">
         <b>Welcome to Sourix ERP</b>
-        <br />
-        <span>Sourix Sourcing Private Limited · Next.js &amp; PostgreSQL Edition</span>
+        
       </div>
 
       <h2 className="np">Dashboard</h2>

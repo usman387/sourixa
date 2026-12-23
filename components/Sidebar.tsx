@@ -40,9 +40,7 @@ export default function Sidebar({ currentTab, onTabChange, user }: SidebarProps)
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.png" alt="Sourix Sourcing Private Limited Logo" />
       </div>
-      <small>
-        Sourix Sourcing Private Limited
-      </small>
+      
 
       <nav id="nav" style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
         {visibleNavItems.map(item => {

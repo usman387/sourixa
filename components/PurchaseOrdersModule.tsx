@@ -18,6 +18,30 @@ interface PurchaseOrdersModuleProps {
   fabrics: Record<string, any>;
 }
 
+function parseFabricWeight(fg?: string): { value: string; unit: 'GSM' | 'OZ' } {
+  const raw = String(fg || '').trim();
+  const match = raw.match(/^(.*?)\s*(GSM|OZ)$/i);
+  if (match) {
+    return {
+      value: match[1].trim(),
+      unit: match[2].toUpperCase() === 'OZ' ? 'OZ' : 'GSM'
+    };
+  }
+  return { value: raw, unit: 'GSM' };
+}
+
+function buildFabricWeight(value: string, unit: 'GSM' | 'OZ'): string {
+  const trimmed = value.trim();
+  return trimmed ? `${trimmed} ${unit}` : '';
+}
+
+function formatFabricWeight(fg?: string): string {
+  const raw = String(fg || '').trim();
+  if (!raw) return '';
+  if (/\b(GSM|OZ)\b/i.test(raw)) return raw;
+  return `${raw} GSM`;
+}
+
 export default function PurchaseOrdersModule({
   pos,
   buyers,
@@ -61,7 +85,7 @@ export default function PurchaseOrdersModule({
     fc: 'FAB-1001',
     fn: '100% Cotton',
     fk: 'Single Jersey',
-    fg: '180'
+    fg: '180 GSM'
   });
 
   // Saved Fabric Codes library (persisted in localStorage for future POs)
@@ -264,7 +288,80 @@ export default function PurchaseOrdersModule({
 
       {/* 1. DIRECTORY LIST VIEW */}
       {viewMode === 'list' && (
-        <div>
+        <div className="po-dir-print-wrap">
+          <style>{`
+            .po-dir-table {
+              width: 100%;
+              border-collapse: collapse;
+            }
+            .po-dir-table th,
+            .po-dir-table td {
+              vertical-align: middle;
+            }
+            .po-dir-table .po-nowrap {
+              white-space: nowrap;
+            }
+            .po-dir-table .po-num {
+              white-space: nowrap;
+              text-align: right;
+              font-variant-numeric: tabular-nums;
+            }
+            .po-dir-table .po-status-pill {
+              display: inline-block;
+              white-space: nowrap;
+              word-break: keep-all;
+              padding: 3px 9px;
+              line-height: 1.2;
+            }
+            .po-dir-table .po-wrap-name {
+              white-space: normal;
+              word-break: normal;
+              overflow-wrap: break-word;
+            }
+            @media print {
+              @page poDirLandscape {
+                size: A4 landscape;
+                margin: 8mm;
+              }
+              .po-dir-print-wrap {
+                page: poDirLandscape;
+                width: 100%;
+              }
+              .po-dir-print-wrap .tw {
+                overflow: visible !important;
+                border: none !important;
+                box-shadow: none !important;
+              }
+              .po-dir-table {
+                width: 100% !important;
+                table-layout: auto !important;
+                font-size: 9px !important;
+              }
+              .po-dir-table th,
+              .po-dir-table td {
+                padding: 5px 6px !important;
+                word-break: normal !important;
+                overflow-wrap: normal !important;
+              }
+              .po-dir-table th {
+                white-space: nowrap !important;
+                font-size: 8.5px !important;
+              }
+              .po-dir-table .po-nowrap,
+              .po-dir-table .po-num {
+                white-space: nowrap !important;
+              }
+              .po-dir-table .po-wrap-name {
+                white-space: normal !important;
+                overflow-wrap: break-word !important;
+              }
+              .po-dir-table .po-status-pill {
+                white-space: nowrap !important;
+                padding: 2px 8px !important;
+                font-size: 8.5px !important;
+              }
+            }
+          `}</style>
           <PrintLetterhead title="Purchase Orders Directory" />
           <details open={isNewOpen} onToggle={e => setIsNewOpen((e.target as HTMLDetailsElement).open)}>
             <summary>+ Generate New Purchase Order</summary>
@@ -475,7 +572,7 @@ export default function PurchaseOrdersModule({
                   <datalist id="fabric-codes-list">
                     {Object.keys(savedFabrics).map(code => (
                       <option key={code} value={code}>
-                        {savedFabrics[code].fn} {savedFabrics[code].fk} {savedFabrics[code].fg ? `${savedFabrics[code].fg}gsm` : ''}
+                        {savedFabrics[code].fn} {savedFabrics[code].fk} {savedFabrics[code].fg ? formatFabricWeight(savedFabrics[code].fg) : ''}
                       </option>
                     ))}
                   </datalist>
@@ -497,12 +594,45 @@ export default function PurchaseOrdersModule({
                   />
                 </label>
                 <label>
-                  Fabric Weight (gsm)
-                  <input
-                    type="text"
-                    value={newPO.fg || ''}
-                    onChange={e => setNewPO({ ...newPO, fg: e.target.value })}
-                  />
+                  Fabric Weight
+                  <div style={{ display: 'flex', alignItems: 'stretch', width: '100%' }}>
+                    <input
+                      type="text"
+                      placeholder="e.g. 180 or 12"
+                      value={parseFabricWeight(newPO.fg).value}
+                      onChange={e => {
+                        const { unit } = parseFabricWeight(newPO.fg);
+                        setNewPO({ ...newPO, fg: buildFabricWeight(e.target.value, unit) });
+                      }}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        borderTopRightRadius: 0,
+                        borderBottomRightRadius: 0,
+                        borderRight: 'none'
+                      }}
+                    />
+                    <select
+                      aria-label="Fabric Weight Unit"
+                      value={parseFabricWeight(newPO.fg).unit}
+                      onChange={e => {
+                        const unit = e.target.value === 'OZ' ? 'OZ' : 'GSM';
+                        const { value } = parseFabricWeight(newPO.fg);
+                        setNewPO({ ...newPO, fg: buildFabricWeight(value, unit) });
+                      }}
+                      style={{
+                        width: '78px',
+                        flexShrink: 0,
+                        borderTopLeftRadius: 0,
+                        borderBottomLeftRadius: 0,
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <option value="GSM">GSM</option>
+                      <option value="OZ">OZ</option>
+                    </select>
+                  </div>
                 </label>
               </div>
 
@@ -599,21 +729,21 @@ export default function PurchaseOrdersModule({
 
           <h3 className="np">All Purchase Orders</h3>
           <div className="tw">
-            <table>
+            <table className="po-dir-table">
               <thead>
                 <tr>
-                  <th>PO #</th>
-                  <th>Model</th>
+                  <th className="po-nowrap">PO #</th>
+                  <th className="po-nowrap">Model</th>
                   <th>Customer</th>
                   <th>Factory</th>
-                  <th>Style</th>
-                  <th>Total Qty</th>
-                  <th>Buyer Value</th>
-                  <th>Factory Cost</th>
-                  <th>Earning</th>
-                  <th>Ex-Factory</th>
-                  <th>Status</th>
-                  <th className="np actions-col">Actions</th>
+                  <th className="po-nowrap">Style</th>
+                  <th className="po-num">Total Qty</th>
+                  <th className="po-num">Buyer Value</th>
+                  <th className="po-num">Factory Cost</th>
+                  <th className="po-num">Earning</th>
+                  <th className="po-nowrap">Ex-Factory</th>
+                  <th className="po-nowrap" style={{ textAlign: 'center' }}>Status</th>
+                  <th className="np actions-col po-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -625,22 +755,22 @@ export default function PurchaseOrdersModule({
                   const e = earn(p);
                   return (
                     <tr key={p.no}>
-                      <td><b>{p.no}</b></td>
-                      <td>{p.model}</td>
-                      <td>{bName}</td>
-                      <td>{fName}</td>
-                      <td>{p.style}</td>
-                      <td>{fmt(q)}</td>
-                      <td>${fmt(v)}</td>
-                      <td>{p.model === 'Trading' ? `$${fmt(q * p.fp)}` : '-'}</td>
-                      <td><b style={{ color: 'var(--ok)' }}>${fmt(e)}</b></td>
-                      <td>{fmtDate(p.fdel)}</td>
-                      <td>
-                        <span className={`p ${p.status === 'Shipped' ? 'ok' : p.status === 'Open' ? 'wn' : 'er'}`}>
+                      <td className="po-nowrap"><b>{p.no}</b></td>
+                      <td className="po-nowrap">{p.model}</td>
+                      <td className="po-wrap-name">{bName}</td>
+                      <td className="po-wrap-name">{fName}</td>
+                      <td className="po-nowrap">{p.style}</td>
+                      <td className="po-num">{fmt(q)}</td>
+                      <td className="po-num">${fmt(v)}</td>
+                      <td className="po-num">{p.model === 'Trading' ? `$${fmt(q * p.fp)}` : '-'}</td>
+                      <td className="po-num"><b style={{ color: 'var(--ok)' }}>${fmt(e)}</b></td>
+                      <td className="po-nowrap">{fmtDate(p.fdel)}</td>
+                      <td className="po-nowrap" style={{ textAlign: 'center' }}>
+                        <span className={`p po-status-pill ${p.status === 'Shipped' ? 'ok' : p.status === 'Open' ? 'wn' : 'er'}`}>
                           {p.status}
                         </span>
                       </td>
-                      <td className="np actions-col">
+                      <td className="np actions-col po-nowrap">
                         <a
                           className="lk"
                           onClick={() => {
@@ -782,7 +912,7 @@ export default function PurchaseOrdersModule({
                 <datalist id="amend-fabric-codes-list">
                   {Object.keys(savedFabrics).map(code => (
                     <option key={code} value={code}>
-                      {savedFabrics[code].fn} {savedFabrics[code].fk} {savedFabrics[code].fg ? `${savedFabrics[code].fg}gsm` : ''}
+                      {savedFabrics[code].fn} {savedFabrics[code].fk} {savedFabrics[code].fg ? formatFabricWeight(savedFabrics[code].fg) : ''}
                     </option>
                   ))}
                 </datalist>
@@ -804,12 +934,45 @@ export default function PurchaseOrdersModule({
                 />
               </label>
               <label>
-                Fabric Weight (gsm)
-                <input
-                  type="text"
-                  value={amendPO.fg || ''}
-                  onChange={e => setAmendPO({ ...amendPO, fg: e.target.value })}
-                />
+                Fabric Weight
+                <div style={{ display: 'flex', alignItems: 'stretch', width: '100%' }}>
+                  <input
+                    type="text"
+                    placeholder="e.g. 180 or 12"
+                    value={parseFabricWeight(amendPO.fg).value}
+                    onChange={e => {
+                      const { unit } = parseFabricWeight(amendPO.fg);
+                      setAmendPO({ ...amendPO, fg: buildFabricWeight(e.target.value, unit) });
+                    }}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      borderTopRightRadius: 0,
+                      borderBottomRightRadius: 0,
+                      borderRight: 'none'
+                    }}
+                  />
+                  <select
+                    aria-label="Fabric Weight Unit"
+                    value={parseFabricWeight(amendPO.fg).unit}
+                    onChange={e => {
+                      const unit = e.target.value === 'OZ' ? 'OZ' : 'GSM';
+                      const { value } = parseFabricWeight(amendPO.fg);
+                      setAmendPO({ ...amendPO, fg: buildFabricWeight(value, unit) });
+                    }}
+                    style={{
+                      width: '78px',
+                      flexShrink: 0,
+                      borderTopLeftRadius: 0,
+                      borderBottomLeftRadius: 0,
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <option value="GSM">GSM</option>
+                    <option value="OZ">OZ</option>
+                  </select>
+                </div>
               </label>
             </div>
 
@@ -1021,7 +1184,7 @@ export default function PurchaseOrdersModule({
                     <tr>
                       <th>Fabric Detail:</th>
                       <td className="nrm">
-                        {activePO.fc} · {activePO.fn} · {activePO.fk} {activePO.fw ? `· ${activePO.fw}` : ''} {activePO.fg ? `· ${activePO.fg} gsm` : ''}
+                        {activePO.fc} · {activePO.fn} · {activePO.fk} {activePO.fw ? `· ${activePO.fw}` : ''} {activePO.fg ? `· ${formatFabricWeight(activePO.fg)}` : ''}
                       </td>
                     </tr>
                   )}

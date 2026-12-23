@@ -273,7 +273,7 @@ export default function CommercialInvoiceModule({
 
   const cs = Object.keys(activePO.cells || {});
   const unitPrice = form.pb === 'Factory price' ? activePO.fp : activePO.bp;
-  const fabricDetail = [activePO.fc, activePO.fn, activePO.fk, activePO.fg ? `${activePO.fg} gsm` : '']
+  const fabricDetail = [activePO.fc, activePO.fn, activePO.fk, activePO.fg ? (/\b(GSM|OZ)\b/i.test(activePO.fg) ? activePO.fg : `${activePO.fg} GSM`) : '']
     .filter(Boolean)
     .join(' · ');
 

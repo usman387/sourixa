@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('admin@sourix.com');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -27,7 +27,6 @@ export default function LoginPage() {
         throw new Error(data.error || 'Login failed');
       }
 
-      // Store in localStorage for fast local client hydration
       localStorage.setItem('sourix_current_user', JSON.stringify(data.user));
       router.push('/');
     } catch (err: any) {
@@ -35,26 +34,6 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const quickLogin = (userEmail: string, userPass: string) => {
-    setEmail(userEmail);
-    setPassword(userPass);
-    setTimeout(() => {
-      // Auto submit with new credentials
-      fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: userEmail, password: userPass })
-      })
-        .then(r => r.json())
-        .then(data => {
-          if (data.success) {
-            localStorage.setItem('sourix_current_user', JSON.stringify(data.user));
-            router.push('/');
-          }
-        });
-    }, 100);
   };
 
   return (
@@ -92,7 +71,7 @@ export default function LoginPage() {
             Sourix Sourcing ERP
           </h2>
           <span style={{ fontSize: '12px', color: '#5f6a82' }}>
-            Enterprise Resource Planning · Next.js &amp; PostgreSQL
+            Enterprise Resource Planning · Secure Login
           </span>
         </div>
 
@@ -119,7 +98,8 @@ export default function LoginPage() {
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              placeholder="e.g. admin@sourix.com"
+              placeholder="Enter your email"
+              autoComplete="email"
               required
               style={{ background: '#f4f5f9' }}
             />
@@ -132,6 +112,7 @@ export default function LoginPage() {
               value={password}
               onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"
+              autoComplete="current-password"
               required
               style={{ background: '#f4f5f9' }}
             />
@@ -152,54 +133,6 @@ export default function LoginPage() {
             {loading ? 'Authenticating...' : 'Sign In to ERP'}
           </button>
         </form>
-
-        <div style={{ marginTop: '20px', borderTop: '1px solid #d8dce7', paddingTop: '16px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: '#0b2455', textTransform: 'uppercase' }}>
-            Quick 1-Click Role Login:
-          </span>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginTop: '8px' }}>
-            <button
-              type="button"
-              className="l"
-              style={{ fontSize: '11px', padding: '5px' }}
-              onClick={() => quickLogin('admin@sourix.com', 'admin123')}
-            >
-              👑 Super Admin
-            </button>
-            <button
-              type="button"
-              className="l"
-              style={{ fontSize: '11px', padding: '5px' }}
-              onClick={() => quickLogin('hina@sourix.com', 'user123')}
-            >
-              📝 Merchandiser
-            </button>
-            <button
-              type="button"
-              className="l"
-              style={{ fontSize: '11px', padding: '5px' }}
-              onClick={() => quickLogin('zain@sourix.com', 'user123')}
-            >
-              💰 Accounts &amp; Finance
-            </button>
-            <button
-              type="button"
-              className="l"
-              style={{ fontSize: '11px', padding: '5px' }}
-              onClick={() => quickLogin('omar@sourix.com', 'user123')}
-            >
-              🔍 QA/QC Manager
-            </button>
-            <button
-              type="button"
-              className="l"
-              style={{ fontSize: '11px', padding: '5px', gridColumn: 'span 2' }}
-              onClick={() => quickLogin('ayesha@sourix.com', 'user123')}
-            >
-              🚢 Shipping &amp; Documentation Officer
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );
